@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Dashboard • TikTok</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --tt-pink: #FE2C55;
+            --tt-cyan: #25F4EE;
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --surface-2: #1a1a26;
+            --border: #2a2a3a;
+            --text: #ffffff;
+            --text-muted: #8a8a9a;
+            --green: #10b981;
+            --red: #ef4444;
+        }
+        body {
+            font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            height: 56px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .header .logo {
+            font-weight: 800;
+            font-size: 1.1rem;
+            background: linear-gradient(90deg, var(--tt-cyan), var(--tt-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .header .live-badge {
+            background: var(--tt-pink);
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+        }
+        .header-spacer { flex: 1; }
+        .header .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ===== HOME (INPUT) ===== */
+        #home {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            gap: 20px;
+            background: radial-gradient(ellipse at 30% 20%, rgba(254,44,85,0.08) 0%, transparent 60%),
+                        radial-gradient(ellipse at 70% 80%, rgba(37,244,238,0.06) 0%, transparent 60%);
+        }
+        #home h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            background: linear-gradient(90deg, var(--tt-cyan), var(--tt-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        #home p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            max-width: 460px;
+            text-align: center;
+            line-height: 1.5;
+        }
+        .input-group {
+            display: flex;
+            width: 100%;
+            max-width: 520px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        .input-group:focus-within {
+            border-color: var(--tt-pink);
+            box-shadow: 0 0 0 3px rgba(254,44,85,0.15);
+        }
+        .input-group input {
+            flex: 1;
+            padding: 14px 18px;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-size: 0.95rem;
+            outline: none;
+        }
+        .input-group input::placeholder { color: var(--text-muted); }
+        .input-group button {
+            padding: 0 28px;
+            background: var(--tt-pink);
+            border: none;
+            color: white;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .input-group button:hover { background: #e02549; }
+        .input-group button:disabled {
+            background: var(--surface-2);
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+        #error-msg {
+            color: var(--red);
+            font-size: 0.85rem;
+            min-height: 20px;
+        }
+
+        /* ===== LIVE DASHBOARD ===== */
+        #dashboard {
+            display: none;
+            flex: 1;
+            min-height: 0;
+        }
+        #dashboard.active { display: flex; }
+
+        .video-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #000;
+            position: relative;
+        }
+        .video-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+        }
+        .video-container iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        .video-fallback {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: var(--surface);
+            padding: 40px;
+            text-align: center;
+        }
+        .video-fallback .icon { font-size: 3rem; }
+        .video-fallback p { color: var(--text-muted); max-width: 340px; }
+        .video-fallback a {
+            color: var(--tt-pink);
+            font-weight: 600;
+            text-decoration: none;
+            padding: 10px 24px;
+            border: 1px solid var(--tt-pink);
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .video-fallback a:hover {
+            background: var(--tt-pink);
+            color: white;
+        }
+
+        /* Chat Panel */
+        .chat-section {
+            width: 380px;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        .chat-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        .chat-header .count-badge {
+            background: var(--surface-2);
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: auto;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .chat-messages::-webkit-scrollbar { width: 6px; }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+        .msg {
+            display: flex;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            animation: fadeIn 0.3s ease;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .msg .user {
+            font-weight: 700;
+            color: var(--tt-cyan);
+            flex-shrink: 0;
+            font-size: 0.8rem;
+        }
+        .msg .text { color: var(--text); word-break: break-word; }
+        .msg.gift {
+            background: rgba(254,44,85,0.1);
+            border: 1px solid rgba(254,44,85,0.2);
+        }
+        .msg.gift .user { color: var(--tt-pink); }
+        .msg.gift .text { color: #ffb3c1; font-weight: 600; }
+
+        /* Chat Input (visual) */
+        .chat-input {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 10px 14px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .chat-input input::placeholder { color: var(--text-muted); }
+        .chat-input button {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: none;
+            background: var(--tt-pink);
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .chat-input button:hover { background: #e02549; }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            #dashboard.active { flex-direction: column; }
+            .chat-section {
+                width: 100%;
+                height: 45vh;
+                border-left: none;
+                border-top: 1px solid var(--border);
+            }
+            .video-section { height: 55vh; flex: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <div class="header">
+        <span class="logo">TikTok Live</span>
+        <span class="live-badge">AO VIVO</span>
+        <div class="header-spacer"></div>
+        <span class="status-dot"></span>
+        <span style="font-size:0.8rem; color:var(--text-muted);">Conectado</span>
+    </div>
+
+    <!-- HOME (INPUT) -->
+    <div id="home">
+        <h1>Monitor de Live</h1>
+        <p>Cole o link da live do TikTok para acompanhar o chat em tempo real.</p>
+        <div class="input-group">
+            <input id="url-input" type="text" placeholder="https://www.tiktok.com/@username/live" autocomplete="off">
+            <button id="connect-btn" onclick="connect()">Conectar</button>
+        </div>
+        <div id="error-msg"></div>
+    </div>
+
+    <!-- LIVE DASHBOARD -->
+    <div id="dashboard">
+        <!-- Video -->
+        <div class="video-section">
+            <div class="video-container" id="video-container">
+                <!-- O iframe será inserido via JS -->
+            </div>
+        </div>
+
+        <!-- Chat -->
+        <div class="chat-section">
+            <div class="chat-header">
+                💬 Chat ao Vivo
+                <span class="count-badge" id="msg-count">0</span>
+            </div>
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input">
+                <input type="text" placeholder="Digite uma mensagem..." disabled>
+                <button disabled>➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. EXTRAIR USERNAME DO LINK DO TIKTOK
+        // ============================================================
+        function extractUsername(url) {
+            url = url.trim();
+            if (!url) return null;
+
+            // Formatos aceitos:
+            // https://www.tiktok.com/@username/live
+            // https://www.tiktok.com/@username
+            // https://tiktok.com/@username/live
+            // @username
+            const patterns = [
+                /tiktok\.com\/@([a-zA-Z0-9._]+)/,
+                /^@([a-zA-Z0-9._]+)$/
+            ];
+
+            for (const p of patterns) {
+                const match = url.match(p);
+                if (match) return match[1];
+            }
+            return null;
+        }
+
+        // ============================================================
+        // 2. CONECTAR (SIMULAÇÃO FRONTEND)
+        // ============================================================
+        function connect() {
+            const input = document.getElementById('url-input');
+            const errorEl = document.getElementById('error-msg');
+            const username = extractUsername(input.value);
+
+            if (!username) {
+                errorEl.textContent = 'Link inválido. Use o formato: https://www.tiktok.com/@username/live';
+                return;
+            }
+            errorEl.textContent = '';
+
+            // Atualiza a URL da página para poder recarregar direto na live
+            history.replaceState(null, '', `?user=${encodeURIComponent(username)}`);
+
+            // Mostra o dashboard
+            document.getElementById('home').style.display = 'none';
+            document.getElementById('dashboard').classList.add('active');
+
+            // Configura o vídeo (fallback: abre no TikTok)
+            setupVideo(username);
+
+            // Inicia o chat simulado (substitua por dados reais do backend)
+            startSimulatedChat(username);
+        }
+
+        // ============================================================
+        // 3. VÍDEO (fallback para abrir no TikTok)
+        // ============================================================
+        function setupVideo(username) {
+            const container = document.getElementById('video-container');
+
+            // O TikTok não permite iframe de lives.
+            // Criamos um fallback elegante.
+            container.innerHTML = `
+                <div class="video-fallback">
+                    <div class="icon">📺</div>
+                    <p>A incorporação direta de lives do TikTok não é permitida pela plataforma.</p>
+                    <p style="font-size:0.8rem;">Clique abaixo para assistir no TikTok.</p>
+                    <a href="https://www.tiktok.com/@${username}/live" target="_blank" rel="noopener">
+                        Abrir Live no TikTok →
+                    </a>
+                </div>
+            `;
+        }
+
+        // ============================================================
+        // 4. CHAT SIMULADO (DADOS DE EXEMPLO)
+        // ============================================================
+        let msgCount = 0;
+        let chatInterval = null;
+
+        const fakeUsers = [
+            'lucas_silva', 'maria_j', 'pedro123', 'ana_clara', 'joao_vitor',
+            'carla_m', 'rafael_', 'julia_s', 'thiago_r', 'beatriz_l'
+        ];
+        const fakeMessages = [
+            'Amei essa live! 🔥',
+            'Oi gente! 👋',
+            'Que jogo é esse?',
+            'Manda um salve!',
+            '🔥🔥🔥',
+            'Top demais!',
+            'Alguém sabe o horário?',
+            'Parabéns pelo conteúdo!',
+            '👏👏👏',
+            'Voltei!'
+        ];
+
+        function startSimulatedChat(username) {
+            const chatEl = document.getElementById('chat-messages');
+            const countEl = document.getElementById('msg-count');
+
+            chatEl.innerHTML = '';
+            msgCount = 0;
+            countEl.textContent = '0';
+
+            // Limpa intervalo anterior
+            if (chatInterval) clearInterval(chatInterval);
+
+            // Mensagem de boas-vindas
+            addMessage('Sistema', `Conectado à live de @${username} (dados simulados)`, 'gift');
+
+            // Gera mensagens periodicamente
+            chatInterval = setInterval(() => {
+                const user = fakeUsers[Math.floor(Math.random() * fakeUsers.length)];
+                const text = fakeMessages[Math.floor(Math.random() * fakeMessages.length)];
+
+                // 10% de chance de ser um "presente"
+                if (Math.random() < 0.1) {
+                    addMessage(user, 'enviou um presente! 🎁', 'gift');
+                } else {
+                    addMessage(user, text);
+                }
+            }, 1800 + Math.random() * 2000);
+        }
+
+        function addMessage(user, text, type = '') {
+            const chatEl = document.getElementById('chat-messages');
+            const msg = document.createElement('div');
+            msg.className = 'msg' + (type ? ' ' + type : '');
+            msg.innerHTML = `<span class="user">${user}:</span> <span class="text">${text}</span>`;
+            chatEl.appendChild(msg);
+
+            // Auto-scroll
+            chatEl.scrollTop = chatEl.scrollHeight;
+
+            // Atualiza contador
+            msgCount++;
+            document.getElementById('msg-count').textContent = msgCount;
+        }
+
+        // ============================================================
+        // 5. CARREGAR VIA URL (?user=username)
+        // ============================================================
+        const params = new URLSearchParams(location.search);
+        if (params.get('user')) {
+            document.getElementById('url-input').value =
+                `https://www.tiktok.com/@${params.get('user')}/live`;
+            connect();
+        }
+
+        // Enter para conectar
+        document.getElementById('url-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') connect();
+        });
+    </script>
+</body>
+</html>
